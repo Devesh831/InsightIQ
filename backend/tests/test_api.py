@@ -39,3 +39,5 @@ def test_routes_are_registered_in_openapi():
     paths = app.openapi()["paths"]
     assert "/api/dashboard/overview" in paths
     assert "/api/dashboard/inventory" in paths
+    assert "/api/assistant/query" in paths
+    assert "/api/assistant/history" in paths

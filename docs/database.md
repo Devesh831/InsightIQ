@@ -25,6 +25,8 @@ erDiagram
 | `order_items` | One product line per order; quantity and sold unit price | Order/product FKs; unique `(order_id, product_id)`; positive quantity; product index |
 | `payments` | One payment record per order; amount, method, status, optional paid timestamp | Unique order FK; nonnegative amount; status check; order index |
 | `inventory` | One current stock snapshot per product; stock, reorder point, restock/update timestamps | Unique product FK; nonnegative stock and reorder point |
+| `pipeline_runs` | One ETL execution; record counts, status, quality summary, timestamps | Started-at index |
+| `query_logs` | One assistant request; question, SQL, mode, status, row count, timestamp | Started-at index; query results are not stored |
 
 Order revenue in the seed records is represented by `orders.subtotal - orders.discount_amount`. For recognized sales, analytical queries should include `delivered` and `shipped` orders with successful (`paid`) payments, and exclude cancelled/returned orders. `order_items.unit_price * quantity` gives the undiscounted product-line amount.
 

@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.dashboard import router
+from app.api.assistant import router as assistant_router
 
 app = FastAPI(
     title="InsightIQ API",
@@ -18,3 +19,4 @@ app.add_middleware(
     allow_headers=["Content-Type", "Authorization"],
 )
 app.include_router(router)
+app.include_router(assistant_router)

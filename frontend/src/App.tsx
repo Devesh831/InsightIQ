@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Activity, ArrowDownRight, ArrowUpRight, BarChart3, Bot, Boxes, ChevronDown, CircleHelp, Command, Database, HeartPulse, LayoutDashboard, Menu, Package, Search, ShoppingBag, Sparkles, Users, X } from 'lucide-react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { api } from './api'
-import type { Campaign, InventoryPayload, Overview, PageId, Product } from './types'
+import type { AssistantResponse, Campaign, InventoryPayload, Overview, PageId, Product, QueryHistoryItem } from './types'
 
 const nav: { id: PageId; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard }, { id: 'sales', label: 'Sales analytics', icon: BarChart3 },
@@ -68,7 +68,8 @@ export default function App() {
         {!busy && !error && page === 'inventory' && inventory && <Inventory data={inventory} />}
         {!busy && !error && page === 'marketing' && <Marketing campaigns={campaigns} />}
         {!busy && !error && page === 'pipeline' && <Pipeline runs={runs} />}
-        {!busy && !error && (page === 'customers' || page === 'assistant') && <ComingSoon page={page} />}
+        {!busy && !error && page === 'customers' && <ComingSoon />}
+        {!busy && !error && page === 'assistant' && <AssistantPage />}
         <footer className="page-footer"><span>InsightIQ <span className="footer-dot">·</span> Analytics that move you forward</span><span>Data refreshes when you open a view</span></footer>
       </div>
     </main>
@@ -100,4 +101,41 @@ function Marketing({ campaigns }: { campaigns: Campaign[] }) { return <><section
 
 function Pipeline({ runs }: { runs: Record<string, unknown>[] }) { return <div className="panel category-table"><Header title="Pipeline runs" caption="Most recent CSV ingestion executions" /><div className="table-wrap"><table><thead><tr><th>RUN</th><th>STATUS</th><th>QUALITY</th><th className="align-right">PROCESSED</th><th className="align-right">LOADED</th><th className="align-right">FAILED</th><th>STARTED</th></tr></thead><tbody>{runs.map(run => <tr key={String(run.id)}><td><strong>#{String(run.id)}</strong></td><td><span className={`run-status ${run.status === 'success' ? 'run-success' : 'run-warn'}`}>{String(run.status).replace(/_/g, ' ')}</span></td><td>{String(run.quality_status)}</td><td className="align-right">{count.format(Number(run.records_processed))}</td><td className="align-right">{count.format(Number(run.records_loaded))}</td><td className="align-right">{count.format(Number(run.records_failed))}</td><td>{run.started_at ? new Date(String(run.started_at)).toLocaleString() : '—'}</td></tr>)}</tbody></table>{runs.length === 0 && <Empty text="No pipeline runs yet. Run CSV ingestion to create a monitoring record." />}</div></div> }
 
-function ComingSoon({ page }: { page: PageId }) { return <div className="empty-module"><div className="empty-module-icon">{page === 'assistant' ? <Bot size={24} /> : <Users size={24} />}</div><h2>{page === 'assistant' ? 'Your data assistant is getting ready' : 'Customer intelligence is in progress'}</h2><p>{page === 'assistant' ? 'Ask questions in plain English, review safe SQL, and explore answers from your database.' : 'RFM segments, repeat purchase behavior, customer value, and churn risk will appear here.'}</p><span className="module-badge"><Sparkles size={13} /> Next implementation milestone</span></div> }
+function ComingSoon() { return <div className="empty-module"><div className="empty-module-icon"><Users size={24} /></div><h2>Customer intelligence is in progress</h2><p>RFM segments, repeat purchase behavior, customer value, and churn risk will appear here.</p><span className="module-badge"><Sparkles size={13} /> Next implementation milestone</span></div> }
+
+function AssistantPage() {
+  const [question, setQuestion] = useState('')
+  const [demoMode, setDemoMode] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [answer, setAnswer] = useState<AssistantResponse | null>(null)
+  const [history, setHistory] = useState<QueryHistoryItem[]>([])
+  useEffect(() => { api<{ history: QueryHistoryItem[] }>('/api/assistant/history').then(result => setHistory(result.history)).catch(() => setHistory([])) }, [])
+  async function ask(nextQuestion = question) {
+    const trimmed = nextQuestion.trim()
+    if (!trimmed || busy) return
+    setQuestion(trimmed); setBusy(true); setError(''); setAnswer(null)
+    try {
+      const result = await api<AssistantResponse>('/api/assistant/query', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: trimmed, demo_mode: demoMode }) })
+      setAnswer(result)
+      const updated = await api<{ history: QueryHistoryItem[] }>('/api/assistant/history')
+      setHistory(updated.history)
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'The assistant request failed.') }
+    finally { setBusy(false) }
+  }
+  const examples = ['What was our total revenue?', 'Which products generated the highest revenue?', 'Which products are running low on stock?', 'How many customers made repeat purchases?']
+  return <div className="assistant-layout">
+    <section className="assistant-main"><div className="assistant-intro"><div className="assistant-orb"><Bot size={20} /></div><div><h2>Ask InsightIQ</h2><p>Explore business data with a question in plain English.</p></div><span className={`mode-label ${demoMode ? 'mode-demo' : 'mode-live'}`}>{demoMode ? 'DEMO TEMPLATES' : 'OPENAI MODE'}</span></div>
+      <div className="assistant-chat"><div className="assistant-welcome"><div className="assistant-mini-icon"><Sparkles size={15} /></div><div><strong>Ask a business question</strong><p>InsightIQ will show the SQL, validate it, query your database, and explain the returned records.</p></div></div>
+        {answer && <><div className="user-bubble">{answer.question}</div><div className="answer-block"><div className="answer-heading"><div className="assistant-mini-icon"><Bot size={15} /></div><strong>InsightIQ</strong><span className="answer-source">{answer.explanation_source === 'llm_grounded' ? 'Grounded in query results' : answer.explanation_source === 'computed_summary' ? 'Computed demo summary' : 'Query status'}</span></div><p className="answer-copy">{answer.explanation}</p></div></>}
+        {error && <div className="assistant-error"><strong>Assistant unavailable</strong><p>{error}</p><small>Set OPENAI_API_KEY for LLM mode, or switch on predefined demo templates.</small></div>}
+        {busy && <div className="assistant-thinking"><span className="thinking-dots"><i /><i /><i /></span>Working with your database…</div>}
+      </div>
+      <div className="prompt-suggestions"><span>TRY ASKING</span>{examples.map(item => <button key={item} onClick={() => void ask(item)} disabled={busy}>{item}</button>)}</div>
+      <form className="assistant-input" onSubmit={event => { event.preventDefault(); void ask() }}><textarea value={question} onChange={event => setQuestion(event.target.value)} placeholder="Ask about revenue, customers, products, inventory…" rows={2} maxLength={1000} /><div className="input-bottom"><label className={`demo-toggle ${demoMode ? 'enabled' : ''}`}><input type="checkbox" checked={demoMode} onChange={event => setDemoMode(event.target.checked)} /><span className="toggle-track" /><span>Use predefined demo templates</span><span className="demo-info" title="Demo mode runs a limited set of predefined SQL templates. It does not call an LLM.">ⓘ</span></label><button className="button-primary" disabled={busy || question.trim().length < 4}>{busy ? 'Running…' : 'Ask question'} <span>↗</span></button></div></form>
+      <div className="assistant-privacy"><Database size={13} /> Read-only SQL <span>·</span> Max 200 rows <span>·</span> Customer contact fields are restricted</div>
+      {answer && <div className="assistant-output"><div className="output-header"><div><h3>Generated SQL</h3><p>{answer.mode === 'demo_template' ? 'Predefined template · not generated by an LLM' : 'Generated from the schema and metric definitions'}</p></div><span className={`sql-badge ${answer.validation.valid ? 'sql-valid' : 'sql-invalid'}`}>{answer.validation.valid ? '✓ SQL validated' : 'SQL rejected'}</span></div><pre className="sql-code"><code>{answer.sql}</code></pre><div className="execution-line"><span className={answer.execution.status === 'success' ? 'exec-dot' : 'exec-dot exec-failed'} /> Execution {answer.execution.status}<span className="execution-meta">{answer.execution.row_count} rows {answer.execution.truncated ? '· limited to 200' : ''}</span></div>{answer.execution.status === 'success' && <><div className="results-heading"><h3>Query results</h3><span>{answer.execution.row_count} row{answer.execution.row_count === 1 ? '' : 's'}</span></div>{answer.chart && answer.rows.length > 1 && <div className="assistant-result-chart"><ResponsiveContainer width="100%" height="100%">{answer.chart.type === 'line' ? <AreaChart data={answer.rows}><CartesianGrid stroke="#edf0f4" vertical={false} /><XAxis dataKey={answer.chart.x} tick={{ fontSize: 10 }} /><YAxis tick={{ fontSize: 10 }} /><Tooltip /><Area dataKey={answer.chart.y} type="monotone" stroke="#5965d8" fill="#5965d81f" /></AreaChart> : <BarChart data={answer.rows}><CartesianGrid stroke="#edf0f4" vertical={false} /><XAxis dataKey={answer.chart.x} tick={{ fontSize: 10 }} /><YAxis tick={{ fontSize: 10 }} /><Tooltip /><Bar dataKey={answer.chart.y} fill="#5965d8" radius={[4, 4, 0, 0]} /></BarChart>}</ResponsiveContainer></div>}<div className="assistant-results-table"><table><thead><tr>{answer.columns.map(column => <th key={column}>{column.replace(/_/g, ' ').toUpperCase()}</th>)}</tr></thead><tbody>{answer.rows.map((row, index) => <tr key={index}>{answer.columns.map(column => <td key={column}>{row[column] == null ? '—' : typeof row[column] === 'number' ? count.format(row[column]) : String(row[column])}</td>)}</tr>)}</tbody></table>{answer.rows.length === 0 && <Empty text="The query returned no matching records." />}</div></>}</div>}
+    </section>
+    <aside className="assistant-history"><div className="history-heading"><div><h3>Query history</h3><p>Recent database questions</p></div><span>{history.length}</span></div>{history.length === 0 ? <div className="history-empty"><Database size={17} /><span>Questions you run will appear here.</span></div> : <div className="history-list">{history.map(item => <button key={item.id} className="history-item" onClick={() => { setQuestion(item.question); setError(''); setAnswer(null) }}><span className={`history-status ${item.status === 'success' ? 'success' : ''}`} /><span className="history-question">{item.question}</span><small>{item.mode === 'demo_template' ? 'DEMO' : 'LLM'} · {item.row_count} rows</small></button>)}</div>}<div className="history-note"><CircleHelp size={14} /> History stores questions and SQL status, not result data.</div></aside>
+  </div>
+}

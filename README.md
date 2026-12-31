@@ -8,7 +8,7 @@ The project is being built in milestones. See the [implementation plan](docs/imp
 
 ## Quick start
 
-PostgreSQL is the intended database. Copy `.env.example` to `.env` and set `DATABASE_URL`, then install `backend/requirements.txt` and run the seed command from `backend`: `python -m app.services.seed`. See [database setup](docs/database.md) for schema and seed details. The API and frontend run instructions will be added with their implementation milestones.
+PostgreSQL is the intended database. Copy `.env.example` to `.env` and set `DATABASE_URL`, then install `backend/requirements.txt` and run the seed command from `backend`: `python -m app.services.seed`. Start the API from `backend` with `uvicorn app.main:app --reload`. See [database setup](docs/database.md) for schema and seed details.
 
 ## License
 

@@ -8,7 +8,7 @@ The project is being built in milestones. See the [implementation plan](docs/imp
 
 ## Quick start
 
-See the setup instructions as the backend, frontend, and database are implemented. PostgreSQL is the intended production database; `DATABASE_URL` is configured through environment variables.
+PostgreSQL is the intended database. Copy `.env.example` to `.env` and set `DATABASE_URL`, then install `backend/requirements.txt` and run the seed command from `backend`: `python -m app.services.seed`. See [database setup](docs/database.md) for schema and seed details. The API and frontend run instructions will be added with their implementation milestones.
 
 ## License
 

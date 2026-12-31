@@ -18,6 +18,8 @@ from app.models import Base, Customer, Order, Payment
     "SELECT * FROM customers",
     "SELECT id FROM sqlite_master",
     "SELECT pg_sleep(20)",
+    "SELECT nextval('orders_id_seq')",
+    "SELECT set_config('statement_timeout', '0', false)",
     "SELECT id FROM customers; SELECT id FROM orders",
 ])
 def test_sql_guard_rejects_unsafe_or_private_queries(sql):

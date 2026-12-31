@@ -41,3 +41,5 @@ def test_routes_are_registered_in_openapi():
     assert "/api/dashboard/inventory" in paths
     assert "/api/assistant/query" in paths
     assert "/api/assistant/history" in paths
+    assert "/api/analytics/customers" in paths
+    assert "/api/analytics/forecast" in paths

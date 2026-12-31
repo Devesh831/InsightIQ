@@ -9,7 +9,12 @@ ALLOWED_TABLES = {
     "marketing_campaigns", "inventory",
 }
 BLOCKED_COLUMNS = {"email", "first_name", "last_name"}
-BLOCKED_FUNCTIONS = {"pg_sleep", "dblink", "lo_import", "lo_export", "readfile", "writefile", "load_extension"}
+BLOCKED_FUNCTIONS = {
+    "pg_sleep", "pg_read_file", "pg_read_binary_file", "pg_ls_dir", "pg_stat_file",
+    "pg_terminate_backend", "pg_cancel_backend", "pg_reload_conf", "pg_notify",
+    "pg_advisory_lock", "pg_advisory_xact_lock", "dblink", "dblink_exec", "lo_import",
+    "lo_export", "nextval", "setval", "set_config", "readfile", "writefile", "load_extension",
+}
 BLOCKED_NODE_TYPES = {"Insert", "Update", "Delete", "Create", "Drop", "Alter", "Command", "Pragma", "Attach", "Detach", "TruncateTable", "Merge", "Copy", "Into"}
 
 

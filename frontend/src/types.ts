@@ -18,3 +18,16 @@ export type AssistantResponse = {
   explanation: string; explanation_source: string
 }
 export type QueryHistoryItem = { id: number; question: string; sql: string | null; mode: string; status: string; row_count: number; created_at: string }
+export type CustomerAnalytics = {
+  as_of_date: string | null
+  summary: { customers_with_orders: number; repeat_purchase_rate: number; repeat_customers?: number; new_customers?: number; at_risk_customers?: number; customer_revenue?: number }
+  segments: { segment: string; customers: number; revenue: number; average_spend: number; average_frequency: number; revenue_share: number }[]
+  customers: { customer_id: number; recency_days: number; frequency: number; monetary: number; r_score: number; f_score: number; m_score: number; segment: string; churn_risk: string }[]
+}
+export type ForecastPayload = {
+  product_id: number | null; product_name: string | null
+  historical: { month: string; units: number; kind: string }[]
+  forecast: { month: string; units: number; kind: string }[]
+  evaluation: { method: string; mae: number | null; rmse: number | null; holdout_months: number }
+  message: string
+}

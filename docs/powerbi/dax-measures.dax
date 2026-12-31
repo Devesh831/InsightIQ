@@ -1,0 +1,68 @@
+Net Revenue =
+CALCULATE(
+    SUMX(orders, orders[subtotal] - orders[discount_amount]),
+    orders[status] IN { "delivered", "shipped" },
+    payments[status] = "paid"
+)
+
+Paid Orders =
+CALCULATE(
+    DISTINCTCOUNT(orders[id]),
+    orders[status] IN { "delivered", "shipped" },
+    payments[status] = "paid"
+)
+
+Average Order Value = DIVIDE([Net Revenue], [Paid Orders])
+
+Customers = DISTINCTCOUNT(customers[id])
+
+Average Customer Lifetime Value =
+DIVIDE(
+    CALCULATE([Net Revenue]),
+    CALCULATE(DISTINCTCOUNT(orders[customer_id]), orders[status] IN { "delivered", "shipped" }, payments[status] = "paid")
+)
+
+Repeat Customers =
+COUNTROWS(
+    FILTER(
+        VALUES(customers[id]),
+        CALCULATE([Paid Orders]) > 1
+    )
+)
+
+Customers With Orders =
+COUNTROWS(
+    FILTER(
+        VALUES(customers[id]),
+        CALCULATE([Paid Orders]) > 0
+    )
+)
+
+Repeat Purchase Rate = DIVIDE([Repeat Customers], [Customers With Orders])
+
+Gross Product Line Revenue =
+CALCULATE(
+    SUMX(order_items, order_items[quantity] * order_items[unit_price]),
+    orders[status] IN { "delivered", "shipped" },
+    payments[status] = "paid"
+)
+
+Units Sold =
+CALCULATE(
+    SUM(order_items[quantity]),
+    orders[status] IN { "delivered", "shipped" },
+    payments[status] = "paid"
+)
+
+Month-over-Month Revenue Growth =
+VAR PreviousMonth = CALCULATE([Net Revenue], DATEADD('Date'[Date], -1, MONTH))
+RETURN DIVIDE([Net Revenue] - PreviousMonth, PreviousMonth)
+
+Campaign Revenue ROAS = DIVIDE([Net Revenue], SUM(marketing_campaigns[spend]))
+
+Inventory Value = SUMX(inventory, inventory[stock_quantity] * RELATED(products[unit_cost]))
+
+Low Stock Products =
+COUNTROWS(FILTER(inventory, inventory[stock_quantity] <= inventory[reorder_point]))
+
+Stock Velocity Proxy = DIVIDE([Units Sold], SUM(inventory[stock_quantity]) + [Units Sold])

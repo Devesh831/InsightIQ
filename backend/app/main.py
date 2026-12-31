@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.dashboard import router
 from app.api.assistant import router as assistant_router
+from app.api.customer_analytics import router as customer_router
 
 app = FastAPI(
     title="InsightIQ API",
@@ -20,3 +21,4 @@ app.add_middleware(
 )
 app.include_router(router)
 app.include_router(assistant_router)
+app.include_router(customer_router)

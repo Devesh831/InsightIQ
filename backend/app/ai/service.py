@@ -22,9 +22,14 @@ def _record_log(engine: Engine, question: str, sql: str | None, mode: str, statu
 def _chart_hint(columns: list[str], rows: list[dict[str, Any]]) -> dict[str, str] | None:
     if not rows or len(columns) < 2:
         return None
-    x = columns[0]
-    y = next((key for key in columns[1:] if isinstance(rows[0].get(key), (int, float))), None)
-    if y is None or not isinstance(rows[0].get(x), str):
+    if "year" in columns and "month" in columns:
+        for row in rows:
+            row["_month"] = f"{int(row['year']):04d}-{int(row['month']):02d}"
+        x = "_month"
+    else:
+        x = next((key for key in columns if isinstance(rows[0].get(key), str)), "")
+    y = next((key for key in columns if key != x and key not in ("year", "month") and isinstance(rows[0].get(key), (int, float))), None)
+    if y is None or not x:
         return None
     return {"type": "line" if "month" in x.lower() or "date" in x.lower() else "bar", "x": x, "y": y}
 

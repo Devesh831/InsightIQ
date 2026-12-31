@@ -21,6 +21,19 @@ def test_transform_removes_invalid_and_duplicate_rows():
     assert result.report.status == "warning"
 
 
+def test_transform_rejects_fractional_integer_and_unrecognized_boolean():
+    source = pd.DataFrame([{
+        "id": 4.5, "first_name": "Bad", "last_name": "Types", "email": "bad@example.test",
+        "city": "Austin", "state": "TX", "acquisition_channel": "Email",
+        "created_at": "2025-01-01", "is_active": "maybe",
+    }])
+    result = transform_frame(source, Customer, "customers")
+    assert result.frame.empty
+    assert result.report.rows_rejected == 1
+    assert "invalid_integer_id" in result.report.reasons
+    assert "invalid_boolean_is_active" in result.report.reasons
+
+
 def test_pipeline_loads_csv_idempotently_and_records_run(tmp_path):
     engine = create_engine("sqlite+pysqlite:///:memory:")
     customers = pd.DataFrame([
@@ -42,5 +55,6 @@ def test_pipeline_loads_csv_idempotently_and_records_run(tmp_path):
     assert second["records_loaded"] == 0
     with Session(engine) as session:
         assert session.scalar(select(Customer).where(Customer.email == "a@example.test")) is not None
+        assert session.scalar(select(Customer).where(Customer.email == "a@example.test")).ingested_at is not None
         assert session.scalar(select(func.count()).select_from(Order)) == 1
         assert session.scalar(select(func.count()).select_from(PipelineRun)) == 2

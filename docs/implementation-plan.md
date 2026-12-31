@@ -1,12 +1,12 @@
 # Implementation plan
 
-1. Project architecture, PostgreSQL schema, and deterministic synthetic data generation.
-2. ETL, data quality monitoring, and analytical SQL.
-3. FastAPI backend and API tests.
-4. React/TypeScript dashboards.
-5. Safe natural-language-to-SQL assistant.
-6. RFM segmentation, churn analysis, and demand forecasting.
-7. Power BI/DAX materials, final integration, and documentation.
+1. [x] Project architecture, PostgreSQL schema, and deterministic synthetic data generation.
+2. [x] ETL, data quality monitoring, and analytical SQL.
+3. [x] FastAPI backend and API tests.
+4. [x] React/TypeScript dashboards.
+5. [x] Safe natural-language-to-SQL assistant.
+6. [x] RFM segmentation, churn analysis, and demand forecasting.
+7. [x] Power BI/DAX materials, final integration, and documentation. Power BI Desktop was unavailable, so report files are documented and no PBIX is included.
 
 ## Initial structure
 

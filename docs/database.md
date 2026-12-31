@@ -1,6 +1,6 @@
 # Database schema
 
-InsightIQ uses PostgreSQL through SQLAlchemy 2.x. The seed generator creates synthetic records only; generated emails use the reserved `example.test` domain. Default seed scale: 1,000 customers, 100 products, 5,000 orders, roughly 12,000 order lines, one payment per order, 36 campaigns, and one inventory row per product. The exact line count depends on the fixed random seed.
+InsightIQ uses PostgreSQL through SQLAlchemy 2.x. Each commerce table has a server-generated `ingested_at` timestamp so ETL-loaded rows retain their ingestion time. The seed generator creates synthetic records only; generated emails use the reserved `example.test` domain. Default seed scale: 1,000 customers, 100 products, 5,000 orders, roughly 12,000 order lines, one payment per order, 36 campaigns, and one inventory row per product. The exact line count depends on the fixed random seed.
 
 ## Relationships
 

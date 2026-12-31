@@ -140,7 +140,7 @@ def seed_database(
         # In the synthetic dataset, recorded campaign conversions match attributed orders.
         attributed_counts = {campaign.id: 0 for campaign in campaigns}
         for order in orders:
-            if order.campaign_id is not None:
+            if order.campaign_id is not None and order.status in ("delivered", "shipped"):
                 attributed_counts[order.campaign_id] += 1
         for campaign in campaigns:
             campaign.conversions = attributed_counts[campaign.id]

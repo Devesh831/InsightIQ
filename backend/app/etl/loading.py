@@ -35,7 +35,8 @@ def load_frame(session: Session, model: type, frame: pd.DataFrame) -> int:
     """Insert rows without duplicating existing primary or unique keys."""
     if frame.empty:
         return 0
-    rows = [{key: _native(value) for key, value in row.items()} for row in frame.to_dict(orient="records")]
+    rows = [{key: native for key, value in row.items() if (native := _native(value)) is not None}
+            for row in frame.to_dict(orient="records")]
     dialect = session.bind.dialect.name
     table = model.__table__
     inserted = 0

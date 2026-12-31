@@ -91,20 +91,51 @@ def sales(
         filters.append(func.date(Order.ordered_at) >= start_date.isoformat())
     if end_date:
         filters.append(func.date(Order.ordered_at) <= end_date.isoformat())
-    statement = (
+    if category:
+        summary = session.execute(
+            select(func.coalesce(func.sum(OrderItem.quantity * OrderItem.unit_price), 0),
+                   func.count(func.distinct(Order.id)))
+            .join(OrderItem, OrderItem.order_id == Order.id).join(Product, Product.id == OrderItem.product_id)
+            .join(Payment, Payment.order_id == Order.id).where(*filters, Product.category == category)
+        ).one()
+        monthly_stmt = (
+            select(extract("year", Order.ordered_at).label("year"), extract("month", Order.ordered_at).label("month"),
+                   func.sum(OrderItem.quantity * OrderItem.unit_price).label("revenue"),
+                   func.count(func.distinct(Order.id)).label("orders"))
+            .join(OrderItem, OrderItem.order_id == Order.id).join(Product, Product.id == OrderItem.product_id)
+            .join(Payment, Payment.order_id == Order.id).where(*filters, Product.category == category)
+            .group_by(extract("year", Order.ordered_at), extract("month", Order.ordered_at))
+        )
+    else:
+        summary = session.execute(
+            select(func.coalesce(func.sum(NET_ORDER_AMOUNT), 0), func.count(func.distinct(Order.id)))
+            .join(Payment, Payment.order_id == Order.id).where(*filters)
+        ).one()
+        monthly_stmt = (
+            select(extract("year", Order.ordered_at).label("year"), extract("month", Order.ordered_at).label("month"),
+                   func.sum(NET_ORDER_AMOUNT).label("revenue"), func.count(func.distinct(Order.id)).label("orders"))
+            .join(Payment, Payment.order_id == Order.id).where(*filters)
+            .group_by(extract("year", Order.ordered_at), extract("month", Order.ordered_at))
+        )
+    month_rows = session.execute(monthly_stmt.order_by(extract("year", Order.ordered_at), extract("month", Order.ordered_at))).all()
+    category_stmt = (
         select(Product.category, func.sum(OrderItem.quantity).label("units"),
                func.sum(OrderItem.quantity * OrderItem.unit_price).label("revenue"),
                func.count(func.distinct(Order.id)).label("orders"))
-        .join(OrderItem, OrderItem.product_id == Product.id)
-        .join(Order, Order.id == OrderItem.order_id)
-        .join(Payment, Payment.order_id == Order.id)
-        .where(*filters)
+        .join(OrderItem, OrderItem.product_id == Product.id).join(Order, Order.id == OrderItem.order_id)
+        .join(Payment, Payment.order_id == Order.id).where(*filters)
     )
     if category:
-        statement = statement.where(Product.category == category)
-    rows = session.execute(statement.group_by(Product.category).order_by(Product.category)).all()
-    return {"categories": [{"category": row.category, "units": int(row.units or 0),
-                            "revenue": _as_float(row.revenue), "orders": int(row.orders)} for row in rows]}
+        category_stmt = category_stmt.where(Product.category == category)
+    category_rows = session.execute(category_stmt.group_by(Product.category).order_by(Product.category)).all()
+    return {
+        "summary": {"revenue": _as_float(summary[0]), "orders": int(summary[1]),
+                    "average_order_value": _as_float(summary[0]) / int(summary[1]) if summary[1] else 0},
+        "revenue_basis": "gross_product_line_revenue" if category else "net_order_revenue",
+        "monthly_revenue": [{"month": f"{int(row.year):04d}-{int(row.month):02d}", "revenue": _as_float(row.revenue), "orders": int(row.orders)} for row in month_rows],
+        "categories": [{"category": row.category, "units": int(row.units or 0),
+                        "revenue": _as_float(row.revenue), "orders": int(row.orders)} for row in category_rows],
+    }
 
 
 @router.get("/dashboard/products")
@@ -141,19 +172,25 @@ def inventory(session: Session = Depends(get_session)) -> dict[str, object]:
 
 
 @router.get("/dashboard/marketing")
-def marketing(session: Session = Depends(get_session)) -> dict[str, object]:
+def marketing(channel: str | None = Query(default=None), session: Session = Depends(get_session)) -> dict[str, object]:
+    filters = [MarketingCampaign.channel == channel] if channel else []
     rows = session.execute(
         select(MarketingCampaign.id, MarketingCampaign.name, MarketingCampaign.channel,
-               MarketingCampaign.spend,
+               MarketingCampaign.spend, MarketingCampaign.impressions, MarketingCampaign.clicks,
+               MarketingCampaign.conversions,
                func.count(func.distinct(Order.id)).filter(Payment.id.is_not(None)).label("paid_orders"),
                func.coalesce(func.sum(NET_ORDER_AMOUNT).filter(Payment.id.is_not(None)), 0).label("revenue"))
         .outerjoin(Order, Order.campaign_id == MarketingCampaign.id)
         .outerjoin(Payment, (Payment.order_id == Order.id) & (Payment.status == "paid") & (Order.status.in_(("delivered", "shipped"))))
-        .group_by(MarketingCampaign.id, MarketingCampaign.name, MarketingCampaign.channel, MarketingCampaign.spend)
+        .where(*filters)
+        .group_by(MarketingCampaign.id, MarketingCampaign.name, MarketingCampaign.channel, MarketingCampaign.spend,
+                  MarketingCampaign.impressions, MarketingCampaign.clicks, MarketingCampaign.conversions)
         .order_by(MarketingCampaign.start_date)
     ).all()
     return {"campaigns": [{"id": row.id, "name": row.name, "channel": row.channel,
-                           "spend": _as_float(row.spend), "paid_orders": int(row.paid_orders),
+                           "spend": _as_float(row.spend), "impressions": int(row.impressions),
+                           "clicks": int(row.clicks), "conversions": int(row.conversions),
+                           "paid_orders": int(row.paid_orders),
                            "revenue": _as_float(row.revenue),
                            "roas": _as_float(row.revenue) / float(row.spend) if row.spend else None} for row in rows]}
 

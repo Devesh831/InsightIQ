@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 
 import pytest
+import sqlglot
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
@@ -34,11 +35,26 @@ def test_sql_guard_allows_select_cte_and_clamps_rows():
     assert "LIMIT 200" in validate_read_only_sql("SELECT COUNT(*) FROM orders").sql
 
 
+def test_documented_analytics_sql_parses_as_postgresql():
+    root = __import__("pathlib").Path(__file__).resolve().parents[2]
+    files = [*root.glob("sql/analytics/*.sql"), *root.glob("sql/views/*.sql")]
+    assert len(files) >= 10
+    for path in files:
+        assert sqlglot.parse(path.read_text(encoding="utf-8"), read="postgres"), path.name
+
+
 def test_schema_prompt_does_not_expose_customer_pii():
     schema = database_schema_prompt()
     assert "customers(id, city, state" in schema
     assert "customers(id, first_name" not in schema
     assert "products(id, sku, name" in schema
+
+
+def test_chart_hint_builds_month_axis_from_year_and_month_columns():
+    from app.ai.service import _chart_hint
+    rows = [{"year": 2025, "month": 1, "revenue": 250.0}]
+    assert _chart_hint(["year", "month", "revenue"], rows) == {"type": "line", "x": "_month", "y": "revenue"}
+    assert rows[0]["_month"] == "2025-01"
 
 
 def test_demo_assistant_queries_actual_database_and_logs_mode():

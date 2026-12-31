@@ -1,3 +1,11 @@
+Date =
+ADDCOLUMNS(
+    CALENDAR(MIN(orders[OrderDate]), MAX(orders[OrderDate])),
+    "Year", YEAR([Date]),
+    "Month Number", MONTH([Date]),
+    "Month", FORMAT([Date], "YYYY-MM")
+)
+
 Net Revenue =
 CALCULATE(
     SUMX(orders, orders[subtotal] - orders[discount_amount]),

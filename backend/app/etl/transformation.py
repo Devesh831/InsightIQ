@@ -21,6 +21,7 @@ def transform_frame(source: pd.DataFrame, model: type, source_name: str) -> Tran
     report = QualityReport(source=source_name, rows_read=len(frame))
     allowed = {column.name for column in table.columns}
     frame = frame[[column for column in frame.columns if column in allowed]]
+    invalid = pd.Series(False, index=frame.index)
 
     required = [
         column.name for column in table.columns
@@ -35,19 +36,45 @@ def transform_frame(source: pd.DataFrame, model: type, source_name: str) -> Tran
         name = column.name
         if name not in frame.columns:
             continue
-        if isinstance(column.type, (Integer, Numeric)):
-            frame[name] = pd.to_numeric(frame[name], errors="coerce")
+        if isinstance(column.type, Integer):
+            converted = pd.to_numeric(frame[name], errors="coerce")
+            bad = frame[name].notna() & (converted.isna() | ((converted % 1) != 0))
+            for row_id in frame.index[bad]:
+                report.reject(f"invalid_integer_{name}", row_id)
+            invalid |= bad
+            frame[name] = converted.mask(bad)
+        elif isinstance(column.type, Numeric):
+            converted = pd.to_numeric(frame[name], errors="coerce")
+            bad = frame[name].notna() & converted.isna()
+            for row_id in frame.index[bad]:
+                report.reject(f"invalid_numeric_{name}", row_id)
+            invalid |= bad
+            frame[name] = converted
         elif isinstance(column.type, DateTime):
-            frame[name] = pd.to_datetime(frame[name], errors="coerce", utc=True)
+            converted = pd.to_datetime(frame[name], errors="coerce", utc=True)
+            bad = frame[name].notna() & converted.isna()
+            for row_id in frame.index[bad]:
+                report.reject(f"invalid_datetime_{name}", row_id)
+            invalid |= bad
+            frame[name] = converted
         elif isinstance(column.type, Date):
-            frame[name] = pd.to_datetime(frame[name], errors="coerce").dt.date
+            converted = pd.to_datetime(frame[name], errors="coerce")
+            bad = frame[name].notna() & converted.isna()
+            for row_id in frame.index[bad]:
+                report.reject(f"invalid_date_{name}", row_id)
+            invalid |= bad
+            frame[name] = converted.dt.date
         elif isinstance(column.type, Boolean):
             mapping = {"true": True, "false": False, "1": True, "0": False, "yes": True, "no": False}
-            frame[name] = frame[name].map(lambda value: mapping.get(str(value).strip().lower(), value))
+            converted = frame[name].map(lambda value: mapping.get(str(value).strip().lower(), value if isinstance(value, bool) else pd.NA))
+            bad = frame[name].notna() & converted.isna()
+            for row_id in frame.index[bad]:
+                report.reject(f"invalid_boolean_{name}", row_id)
+            invalid |= bad
+            frame[name] = converted
         else:
             frame[name] = frame[name].map(lambda value: value.strip() if isinstance(value, str) else value)
 
-    invalid = pd.Series(False, index=frame.index)
     if required:
         missing = frame[required].isna().any(axis=1)
         for row_id in frame.index[missing]:
@@ -60,7 +87,7 @@ def transform_frame(source: pd.DataFrame, model: type, source_name: str) -> Tran
         "order_items": [("quantity", lambda value: value > 0), ("unit_price", lambda value: value >= 0)],
         "payments": [("amount", lambda value: value >= 0)],
         "inventory": [("stock_quantity", lambda value: value >= 0), ("reorder_point", lambda value: value >= 0)],
-        "marketing_campaigns": [("spend", lambda value: value >= 0), ("impressions", lambda value: value >= 0), ("clicks", lambda value: value >= 0)],
+        "marketing_campaigns": [("spend", lambda value: value >= 0), ("impressions", lambda value: value >= 0), ("clicks", lambda value: value >= 0), ("conversions", lambda value: value >= 0)],
     }
     for column_name, predicate in constraints.get(table.name, []):
         if column_name in frame.columns:
@@ -72,6 +99,26 @@ def transform_frame(source: pd.DataFrame, model: type, source_name: str) -> Tran
         bad = frame["clicks"].notna() & frame["impressions"].notna() & (frame["clicks"] > frame["impressions"])
         for row_id in frame.index[bad]:
             report.reject("clicks_exceed_impressions", row_id)
+        invalid |= bad
+    enum_values = {
+        "orders": {"status": {"delivered", "shipped", "processing", "cancelled", "returned"}},
+        "payments": {"status": {"paid", "pending", "refunded", "failed"}},
+    }
+    for column_name, allowed_values in enum_values.get(table.name, {}).items():
+        if column_name in frame.columns:
+            bad = frame[column_name].notna() & ~frame[column_name].isin(allowed_values)
+            for row_id in frame.index[bad]:
+                report.reject(f"invalid_{column_name}", row_id)
+            invalid |= bad
+    if table.name == "orders" and {"subtotal", "discount_amount"}.issubset(frame.columns):
+        bad = frame["subtotal"].notna() & frame["discount_amount"].notna() & (frame["discount_amount"] > frame["subtotal"])
+        for row_id in frame.index[bad]:
+            report.reject("discount_exceeds_subtotal", row_id)
+        invalid |= bad
+    if table.name == "marketing_campaigns" and {"start_date", "end_date"}.issubset(frame.columns):
+        bad = frame["start_date"].notna() & frame["end_date"].notna() & (frame["start_date"] > frame["end_date"])
+        for row_id in frame.index[bad]:
+            report.reject("campaign_dates_reversed", row_id)
         invalid |= bad
 
     key_sets = [("duplicate_primary_key", [column.name for column in table.primary_key.columns])]

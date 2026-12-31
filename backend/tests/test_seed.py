@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, func, select
 
 from app.models import Customer, Inventory, MarketingCampaign, Order, OrderItem, Payment, Product
 from app.services.seed import seed_database
@@ -22,3 +22,8 @@ def test_seed_creates_related_synthetic_records_and_is_idempotent():
         assert connection.scalar(select(Payment.id).limit(1)) is not None
         assert connection.scalar(select(MarketingCampaign.id).limit(1)) is not None
         assert connection.scalar(select(Inventory.id).limit(1)) is not None
+        attributed_conversions = connection.scalar(select(func.sum(MarketingCampaign.conversions)))
+        recognized_campaign_orders = connection.scalar(
+            select(func.count(Order.id)).where(Order.campaign_id.is_not(None), Order.status.in_(("delivered", "shipped")))
+        )
+        assert attributed_conversions == recognized_campaign_orders

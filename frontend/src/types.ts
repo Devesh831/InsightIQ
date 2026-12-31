@@ -8,7 +8,8 @@ export type Overview = {
 }
 export type Product = { id: number; sku: string; name: string; category: string; unit_price: number; units_sold: number; revenue: number }
 export type InventoryPayload = { current_units: number; inventory_value: number; low_stock_count: number; low_stock: { product_id: number; name: string; category: string; stock_quantity: number; reorder_point: number }[] }
-export type Campaign = { id: number; name: string; channel: string; spend: number; paid_orders: number; revenue: number; roas: number | null }
+export type Campaign = { id: number; name: string; channel: string; spend: number; impressions: number; clicks: number; conversions: number; paid_orders: number; revenue: number; roas: number | null }
+export type SalesPayload = { summary: { revenue: number; orders: number; average_order_value: number }; revenue_basis: string; monthly_revenue: { month: string; revenue: number; orders: number }[]; categories: { category: string; units: number; revenue: number; orders: number }[] }
 export type AssistantResponse = {
   question: string; sql: string; mode: string
   validation: { valid: boolean; message: string }

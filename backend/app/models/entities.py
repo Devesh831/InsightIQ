@@ -10,7 +10,11 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
 
-class Customer(Base):
+class IngestionTimestamp:
+    ingested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class Customer(IngestionTimestamp, Base):
     __tablename__ = "customers"
     __table_args__ = (Index("ix_customers_created_at", "created_at"),)
 
@@ -26,7 +30,7 @@ class Customer(Base):
     orders: Mapped[list["Order"]] = relationship(back_populates="customer")
 
 
-class Product(Base):
+class Product(IngestionTimestamp, Base):
     __tablename__ = "products"
     __table_args__ = (
         CheckConstraint("unit_price >= 0", name="ck_products_price_nonnegative"),
@@ -47,12 +51,14 @@ class Product(Base):
     inventory: Mapped["Inventory"] = relationship(back_populates="product", uselist=False)
 
 
-class MarketingCampaign(Base):
+class MarketingCampaign(IngestionTimestamp, Base):
     __tablename__ = "marketing_campaigns"
     __table_args__ = (
         CheckConstraint("spend >= 0", name="ck_campaign_spend_nonnegative"),
         CheckConstraint("impressions >= 0", name="ck_campaign_impressions_nonnegative"),
         CheckConstraint("clicks >= 0 AND clicks <= impressions", name="ck_campaign_clicks_valid"),
+        CheckConstraint("conversions >= 0", name="ck_campaign_conversions_nonnegative"),
+        CheckConstraint("end_date >= start_date", name="ck_campaign_dates_valid"),
         Index("ix_campaigns_dates", "start_date", "end_date"),
     )
 
@@ -68,10 +74,10 @@ class MarketingCampaign(Base):
     orders: Mapped[list["Order"]] = relationship(back_populates="campaign")
 
 
-class Order(Base):
+class Order(IngestionTimestamp, Base):
     __tablename__ = "orders"
     __table_args__ = (
-        CheckConstraint("subtotal >= 0 AND discount_amount >= 0", name="ck_order_amounts_nonnegative"),
+        CheckConstraint("subtotal >= 0 AND discount_amount >= 0 AND discount_amount <= subtotal", name="ck_order_amounts_nonnegative"),
         CheckConstraint("status IN ('delivered', 'shipped', 'processing', 'cancelled', 'returned')", name="ck_order_status"),
         Index("ix_orders_customer_date", "customer_id", "ordered_at"),
         Index("ix_orders_ordered_at", "ordered_at"),
@@ -92,7 +98,7 @@ class Order(Base):
     payments: Mapped[list["Payment"]] = relationship(back_populates="order", cascade="all, delete-orphan")
 
 
-class OrderItem(Base):
+class OrderItem(IngestionTimestamp, Base):
     __tablename__ = "order_items"
     __table_args__ = (
         CheckConstraint("quantity > 0", name="ck_item_quantity_positive"),
@@ -110,7 +116,7 @@ class OrderItem(Base):
     product: Mapped[Product] = relationship(back_populates="items")
 
 
-class Payment(Base):
+class Payment(IngestionTimestamp, Base):
     __tablename__ = "payments"
     __table_args__ = (
         CheckConstraint("amount >= 0", name="ck_payment_amount_nonnegative"),
@@ -127,7 +133,7 @@ class Payment(Base):
     order: Mapped[Order] = relationship(back_populates="payments")
 
 
-class Inventory(Base):
+class Inventory(IngestionTimestamp, Base):
     __tablename__ = "inventory"
     __table_args__ = (
         CheckConstraint("stock_quantity >= 0", name="ck_inventory_stock_nonnegative"),
